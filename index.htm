@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BetTracker Pro</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f1117;--bg2:#161b27;--bg3:#1a2035;--border:#1e2535;
+  --text:#e2e8f0;--muted:#94a3b8;--hint:#64748b;
+  --accent:#3b82f6;--accent2:#1d4ed8;
+  --green:#10b981;--red:#ef4444;--yellow:#f59e0b;--purple:#8b5cf6;
+  --radius:10px;--radius-lg:14px;
+}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.6;min-height:100vh}
+input,select,textarea{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:7px 11px;color:var(--text);font-size:13px;width:100%;outline:none;font-family:inherit;transition:border-color .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+input[type=number]{text-align:right}
+button{cursor:pointer;font-family:inherit;transition:all .15s}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+
+/* Layout */
+.app{display:flex;min-height:100vh}
+.sidebar{width:210px;background:var(--bg2);border-right:1px solid var(--border);padding:0;display:flex;flex-direction:column;position:fixed;top:0;left:0;height:100vh;z-index:100}
+.sidebar-logo{padding:20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.sidebar-logo .icon{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#3b82f6,#10b981);display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.sidebar-logo .name{font-weight:700;font-size:14px;color:var(--text)}
+.sidebar-logo .sub{font-size:11px;color:var(--hint)}
+nav{padding:12px 8px;flex:1}
+nav a{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:8px;color:var(--muted);font-size:13px;font-weight:500;text-decoration:none;margin-bottom:3px;cursor:pointer;transition:all .15s;border:none;background:none;width:100%}
+nav a:hover{background:rgba(59,130,246,.08);color:var(--text)}
+nav a.active{background:rgba(59,130,246,.15);color:#93c5fd}
+nav a .nav-icon{font-size:15px;width:20px;text-align:center}
+.sidebar-footer{padding:14px 16px;border-top:1px solid var(--border);font-size:12px;color:var(--hint)}
+.sidebar-footer .db-status{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.sidebar-footer .dot{width:7px;height:7px;border-radius:50%;background:var(--red)}
+.sidebar-footer .dot.ok{background:var(--green)}
+main{margin-left:210px;flex:1;padding:24px 28px;min-height:100vh}
+
+/* Setup screen */
+.setup{max-width:520px;margin:60px auto;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:36px}
+.setup h2{font-size:18px;font-weight:600;margin-bottom:6px}
+.setup p{color:var(--muted);font-size:13px;margin-bottom:24px;line-height:1.7}
+.setup ol{color:var(--muted);font-size:13px;line-height:2;padding-left:20px;margin-bottom:24px}
+.setup ol li{margin-bottom:4px}
+.setup ol code{background:var(--bg3);padding:1px 6px;border-radius:4px;color:var(--accent);font-size:12px}
+.field-label{font-size:12px;color:var(--hint);margin-bottom:5px;display:block}
+
+/* Page title */
+.page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;flex-wrap:wrap;gap:12px}
+.page-header h1{font-size:20px;font-weight:700}
+
+/* Cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:22px}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 18px}
+.card .label{font-size:11px;color:var(--hint);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.card .value{font-size:21px;font-weight:700;line-height:1}
+.card .sub{font-size:11px;color:var(--hint);margin-top:4px}
+.card.green .value{color:var(--green)}
+.card.red .value{color:var(--red)}
+.card.blue .value{color:var(--accent)}
+.card.yellow .value{color:var(--yellow)}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:500}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent2)}
+.btn-secondary{background:var(--bg3);color:var(--muted);border:1px solid var(--border)}
+.btn-secondary:hover{color:var(--text)}
+.btn-danger{background:rgba(239,68,68,.12);color:var(--red);border:1px solid rgba(239,68,68,.2)}
+.btn-danger:hover{background:rgba(239,68,68,.2)}
+.btn-sm{padding:5px 11px;font-size:12px;border-radius:6px}
+
+/* Table */
+.table-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.table-wrap table{width:100%;border-collapse:collapse;font-size:13px}
+.table-wrap thead tr{background:var(--bg);border-bottom:1px solid var(--border)}
+.table-wrap th{padding:10px 12px;text-align:left;color:var(--hint);font-weight:500;font-size:12px;white-space:nowrap}
+.table-wrap td{padding:9px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+.table-wrap tr:last-child td{border-bottom:none}
+.table-wrap tr:hover td{background:rgba(255,255,255,.015)}
+.table-wrap td input{background:var(--bg);border:1px solid transparent;border-radius:5px;padding:4px 7px;font-size:12px;width:100%;min-width:60px}
+.table-wrap td input:focus{border-color:var(--accent);background:var(--bg2)}
+.table-wrap td select{background:var(--bg);border:1px solid transparent;border-radius:5px;padding:4px 7px;font-size:12px;width:auto}
+.table-wrap td select:focus{border-color:var(--accent)}
+
+/* Badge */
+.badge{display:inline-block;padding:2px 9px;border-radius:5px;font-size:11px;font-weight:600}
+.badge-green{background:rgba(16,185,129,.12);color:#34d399}
+.badge-red{background:rgba(239,68,68,.12);color:#f87171}
+.badge-yellow{background:rgba(245,158,11,.12);color:#fbbf24}
+.badge-blue{background:rgba(59,130,246,.12);color:#93c5fd}
+.badge-gray{background:rgba(100,116,139,.12);color:#94a3b8}
+
+/* Modal */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:999;padding:20px}
+.modal{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:26px;width:500px;max-width:100%;max-height:90vh;overflow-y:auto}
+.modal h3{font-size:16px;font-weight:600;margin-bottom:18px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.form-grid .span2{grid-column:span 2}
+.form-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+
+/* Filters */
+.filters{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+.filter-btn{padding:5px 13px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--hint);font-size:12px;font-weight:500;cursor:pointer}
+.filter-btn.active{border-color:var(--accent);background:rgba(59,130,246,.12);color:#93c5fd}
+.search-input{padding:6px 12px;border-radius:7px;border:1px solid var(--border);background:var(--bg2);color:var(--text);font-size:13px;width:220px}
+
+/* Section header */
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.section-title{font-size:14px;font-weight:600;color:var(--muted)}
+
+/* Charts */
+.charts-grid{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:20px}
+.chart-box{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
+.chart-box .chart-title{font-size:12px;font-weight:600;color:var(--hint);text-transform:uppercase;letter-spacing:.5px;margin-bottom:14px}
+.chart-box canvas{max-height:220px}
+
+/* Daily summary row */
+.day-summary{background:rgba(59,130,246,.05);border-top:1px dashed var(--border);border-bottom:1px dashed var(--border)}
+.day-summary td{padding:7px 12px;font-size:12px;color:var(--hint)}
+
+/* pl color */
+.pl-pos{color:var(--green);font-weight:600}
+.pl-neg{color:var(--red);font-weight:600}
+.pl-zero{color:var(--muted);font-weight:600}
+
+/* Inline editable cell */
+.editable{cursor:pointer;border-radius:4px;padding:3px 6px;transition:background .1s}
+.editable:hover{background:rgba(59,130,246,.1)}
+
+/* Notification */
+.notif{position:fixed;top:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.notif-item{background:var(--bg2);border:1px solid var(--border);border-radius:9px;padding:11px 16px;font-size:13px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 20px rgba(0,0,0,.4);animation:slideIn .2s ease}
+@keyframes slideIn{from{transform:translateX(20px);opacity:0}to{transform:translateX(0);opacity:1}}
+.notif-item.success{border-color:rgba(16,185,129,.3);color:var(--green)}
+.notif-item.error{border-color:rgba(239,68,68,.3);color:var(--red)}
+
+/* Mundial table specifics */
+.mundial-section{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:16px;overflow:hidden}
+.mundial-section .casa-header{padding:12px 16px;background:var(--bg3);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.mundial-section .casa-name{font-weight:600;font-size:14px}
+
+/* Tabs inside page */
+.tabs{display:flex;gap:4px;background:var(--bg3);border-radius:9px;padding:4px;margin-bottom:20px;width:fit-content}
+.tab{padding:7px 18px;border-radius:7px;border:none;background:transparent;color:var(--hint);font-size:13px;font-weight:500;cursor:pointer;transition:all .15s}
+.tab.active{background:var(--bg2);color:var(--text)}
+
+/* Saldo evolution small */
+.saldo-pill{display:inline-flex;align-items:center;gap:5px;background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2);border-radius:20px;padding:2px 10px;font-size:12px;color:var(--green)}
+.saldo-pill.neg{background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.2);color:var(--red)}
+
+@media(max-width:700px){
+  .sidebar{transform:translateX(-100%)}
+  main{margin-left:0;padding:16px}
+  .charts-grid{grid-template-columns:1fr}
+  .form-grid{grid-template-columns:1fr}
+  .form-grid .span2{grid-column:span 1}
+}
+</style>
+</head>
+<body>
+<div id="notif" class="notif"></div>
+
+<div class="app" id="app">
+  <!-- Setup screen shown first if no config -->
+  <div id="setup-screen" class="setup" style="display:none">
+    <h2>⚙️ Configurar BetTracker</h2>
+    <p>Para guardar os teus dados na nuvem, precisas de criar uma conta gratuita no <strong>Supabase</strong> e ligar aqui. Só fazes isto uma vez.</p>
+    <ol>
+      <li>Vai a <strong>supabase.com</strong> → cria conta grátis</li>
+      <li>Clica <strong>New project</strong> → dá um nome (ex: bettracker)</li>
+      <li>Vai a <strong>Settings → API</strong></li>
+      <li>Copia o <code>Project URL</code> e a <code>anon public key</code></li>
+      <li>Vai a <strong>SQL Editor</strong> e corre o SQL abaixo</li>
+      <li>Cola aqui os valores e clica Guardar</li>
+    </ol>
+    <details style="margin-bottom:20px">
+      <summary style="cursor:pointer;color:var(--accent);font-size:13px;font-weight:500;margin-bottom:8px">Ver SQL para criar as tabelas ▾</summary>
+      <textarea readonly style="height:220px;font-size:11px;font-family:monospace;background:var(--bg);color:var(--muted);resize:none;margin-top:8px" id="sql-copy">-- Corre isto no SQL Editor do Supabase
+create table if not exists bonus_registo (
+  id uuid default gen_random_uuid() primary key,
+  data text, casa text, skrill_inicial numeric default 0,
+  dep_semana numeric default 0, dep_bonus numeric default 0,
+  levantado numeric default 0, resultado text default 'perdido',
+  skrill_apos numeric default 0, skrill_final numeric default 0,
+  created_at timestamptz default now()
+);
+create table if not exists apostas_simples (
+  id uuid default gen_random_uuid() primary key,
+  num int, data text, evento text, selecao text,
+  stake numeric default 0, odd numeric default 1,
+  estado text default 'pendente',
+  retorno numeric default 0, lucro numeric default 0,
+  obs text default '',
+  created_at timestamptz default now()
+);
+create table if not exists mundial_registos (
+  id uuid default gen_random_uuid() primary key,
+  casa text, inicio text, fim text,
+  apostado numeric default 0, odd numeric default 1,
+  wl text default '', total numeric default 0,
+  created_at timestamptz default now()
+);
+alter table bonus_registo enable row level security;
+alter table apostas_simples enable row level security;
+alter table mundial_registos enable row level security;
+create policy "public access" on bonus_registo for all using (true) with check (true);
+create policy "public access" on apostas_simples for all using (true) with check (true);
+create policy "public access" on mundial_registos for all using (true) with check (true);</textarea>
+      <button class="btn btn-secondary btn-sm" style="margin-top:6px" onclick="document.getElementById('sql-copy').select();document.execCommand('copy');notify('SQL copiado!','success')">📋 Copiar SQL</button>
+    </details>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div><label class="field-label">Project URL</label><input id="cfg-url" placeholder="https://xxxx.supabase.co" /></div>
+      <div><label class="field-label">Anon Key</label><input id="cfg-key" placeholder="eyJhbGc..." /></div>
+      <button class="btn btn-primary" style="margin-top:4px" onclick="saveConfig()">Guardar e Ligar →</button>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="main-app" style="display:none;width:100%;display:flex">
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <div class="icon">🎯</div>
+        <div><div class="name">BetTracker</div><div class="sub">Pro</div></div>
+      </div>
+      <nav>
+        <a onclick="showPage('dashboard')" id="nav-dashboard" class="active"><span class="nav-icon">📊</span>Dashboard</a>
+        <a onclick="showPage('bonus')" id="nav-bonus"><span class="nav-icon">🎁</span>Bónus (Skrill)</a>
+        <a onclick="showPage('simples')" id="nav-simples"><span class="nav-icon">🏆</span>Apostas Simples</a>
+        <a onclick="showPage('mundial')" id="nav-mundial"><span class="nav-icon">🌍</span>Mundial</a>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="db-status"><span class="dot" id="db-dot"></span><span id="db-label">A ligar...</span></div>
+        <button class="btn btn-secondary btn-sm" onclick="resetConfig()" style="width:100%">⚙️ Reconfigurar</button>
+      </div>
+    </aside>
+
+    <main id="page-content"></main>
+  </div>
+</div>
+
+<script>
+// ===================== CONFIG =====================
+let SB_URL = '', SB_KEY = '';
+const LS_URL = 'bt_url', LS_KEY = 'bt_key';
+
+function saveConfig() {
+  const url = document.getElementById('cfg-url').value.trim();
+  const key = document.getElementById('cfg-key').value.trim();
+  if (!url || !key) { notify('Preenche os dois campos', 'error'); return; }
+  localStorage.setItem(LS_URL, url);
+  localStorage.setItem(LS_KEY, key);
+  SB_URL = url; SB_KEY = key;
+  initApp();
+}
+
+function resetConfig() {
+  localStorage.removeItem(LS_URL);
+  localStorage.removeItem(LS_KEY);
+  location.reload();
+}
+
+function loadConfig() {
+  SB_URL = localStorage.getItem(LS_URL) || '';
+  SB_KEY = localStorage.getItem(LS_KEY) || '';
+  return SB_URL && SB_KEY;
+}
+
+// ===================== SUPABASE API =====================
+async function sb(method, table, body=null, id=null) {
+  const url = `${SB_URL}/rest/v1/${table}${id ? `?id=eq.${id}` : ''}`;
+  const opts = {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      'apikey': SB_KEY,
+      'Authorization': `Bearer ${SB_KEY}`,
+      'Prefer': method === 'POST' ? 'return=representation' : 'return=representation'
+    }
+  };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(url, opts);
+  if (!res.ok) throw new Error(await res.text());
+  const ct = res.headers.get('content-type') || '';
+  if (ct.includes('json')) return res.json();
+  return null;
+}
+
+async function sbGet(table, params='') {
+  const res = await fetch(`${SB_URL}/rest/v1/${table}?order=created_at.asc${params}`, {
+    headers: { 'apikey': SB_KEY, 'Authorization': `Bearer ${SB_KEY}` }
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+async function testConnection() {
+  try {
+    await sbGet('bonus_registo', '&limit=1');
+    document.getElementById('db-dot').className = 'dot ok';
+    document.getElementById('db-label').textContent = 'Ligado ✓';
+    return true;
+  } catch(e) {
+    document.getElementById('db-dot').className = 'dot';
+    document.getElementById('db-label').textContent = 'Sem ligação';
+    return false;
+  }
+}
+
+// ===================== NOTIFY =====================
+function notify(msg, type='success') {
+  const el = document.createElement('div');
+  el.className = `notif-item ${type}`;
+  el.innerHTML = (type === 'success' ? '✓ ' : '✕ ') + msg;
+  document.getElementById('notif').appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+// ===================== INIT =====================
+function initApp() {
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('main-app').style.display = 'flex';
+  testConnection().then(ok => { if (ok) showPage('dashboard'); });
+}
+
+window.onload = () => {
+  if (loadConfig()) {
+    initApp();
+  } else {
+    document.getElementById('main-app').style.display = 'none';
+    document.getElementById('setup-screen').style.display = 'block';
+  }
+};
+
+// ===================== NAVIGATION =====================
+let currentPage = '';
+function showPage(p) {
+  currentPage = p;
+  document.querySelectorAll('nav a').forEach(a => a.classList.remove('active'));
+  const nav = document.getElementById('nav-' + p);
+  if (nav) nav.classList.add('active');
+  const pages = { dashboard: renderDashboard, bonus: renderBonus, simples: renderSimples, mundial: renderMundial };
+  if (pages[p]) pages[p]();
+}
+
+// ===================== HELPERS =====================
+function E(v, d=2) { const n = parseFloat(v)||0; return (n>=0?'€':'€') + Math.abs(n).toFixed(d); }
+function fE(v) { const n = parseFloat(v)||0; return (n<0?'-€':'€') + Math.abs(n).toFixed(2); }
+function plClass(v) { return parseFloat(v)>0 ? 'pl-pos' : parseFloat(v)<0 ? 'pl-neg' : 'pl-zero'; }
+function plBadge(v) {
+  const n = parseFloat(v)||0;
+  if (n > 0) return `<span class="badge badge-green">+€${n.toFixed(2)}</span>`;
+  if (n < 0) return `<span class="badge badge-red">-€${Math.abs(n).toFixed(2)}</span>`;
+  return `<span class="badge badge-gray">€0.00</span>`;
+}
+function estadoBadge(e) {
+  const map = { ganha:'badge-green', perdida:'badge-red', reembolsada:'badge-blue', pendente:'badge-gray', '-':'badge-gray', ganho:'badge-green', perdido:'badge-red' };
+  return `<span class="badge ${map[e]||'badge-gray'}">${e||'—'}</span>`;
+}
+
+// ===================== DASHBOARD =====================
+let dashCharts = {};
+async function renderDashboard() {
+  document.getElementById('page-content').innerHTML = '<p style="color:var(--hint);padding:20px">A carregar...</p>';
+  const [bonus, simples] = await Promise.all([
+    sbGet('bonus_registo').catch(()=>[]),
+    sbGet('apostas_simples').catch(()=>[])
+  ]);
+
+  // Bonus stats
+  let totalDepBonus=0, totalLevBonus=0;
+  bonus.forEach(r => { totalDepBonus += (parseFloat(r.dep_semana)||0)+(parseFloat(r.dep_bonus)||0); totalLevBonus += parseFloat(r.levantado)||0; });
+  const plBonus = totalLevBonus - totalDepBonus;
+
+  // Simples stats
+  let ganhas=0, perdidas=0, reembolsadas=0, lucroSimples=0, totalStake=0;
+  const saldoInicial = simples.length > 0 ? (parseFloat(simples[0]?.saldo_inicial)||100.5) : 100.5;
+  simples.forEach(b => {
+    if (b.estado==='ganha') ganhas++;
+    else if (b.estado==='perdida') perdidas++;
+    else if (b.estado==='reembolsada') reembolsadas++;
+    lucroSimples += parseFloat(b.lucro)||0;
+    totalStake += parseFloat(b.stake)||0;
+  });
+  const taxaAcerto = simples.length > 0 ? Math.round((ganhas/simples.length)*100) : 0;
+  const roi = totalStake > 0 ? ((lucroSimples/totalStake)*100).toFixed(1) : '0.0';
+
+  // Saldo evolution
+  let saldo = saldoInicial;
+  const saldoLabels = ['Início'], saldoData = [saldo];
+  const byDay = {};
+  simples.forEach(b => {
+    const d = b.data || '?';
+    if (!byDay[d]) byDay[d] = [];
+    byDay[d].push(b);
+  });
+  Object.entries(byDay).forEach(([d, bets]) => {
+    const dayLucro = bets.reduce((s,b)=>s+(parseFloat(b.lucro)||0),0);
+    saldo += dayLucro;
+    saldoLabels.push('Dia '+d);
+    saldoData.push(parseFloat(saldo.toFixed(2)));
+  });
+
+  const casaStats = {};
+  bonus.forEach(r => {
+    const c = r.casa || '?';
+    if (!casaStats[c]) casaStats[c] = {dep:0,lev:0};
+    casaStats[c].dep += (parseFloat(r.dep_semana)||0)+(parseFloat(r.dep_bonus)||0);
+    casaStats[c].lev += parseFloat(r.levantado)||0;
+  });
+
+  document.getElementById('page-content').innerHTML = `
+<div class="page-header"><h1>📊 Dashboard</h1></div>
+<div class="cards">
+  <div class="card ${plBonus>=0?'green':'red'}"><div class="label">P/L Bónus</div><div class="value">${fE(plBonus)}</div><div class="sub">Dep: €${totalDepBonus.toFixed(2)} · Lev: €${totalLevBonus.toFixed(2)}</div></div>
+  <div class="card ${lucroSimples>=0?'green':'red'}"><div class="label">Lucro Apostas</div><div class="value">${fE(lucroSimples)}</div><div class="sub">ROI: ${roi}%</div></div>
+  <div class="card ${(plBonus+lucroSimples)>=0?'green':'red'}"><div class="label">Lucro Total</div><div class="value">${fE(plBonus+lucroSimples)}</div></div>
+  <div class="card blue"><div class="label">Total Apostas</div><div class="value">${simples.length}</div><div class="sub">Taxa: ${taxaAcerto}%</div></div>
+  <div class="card green"><div class="label">Ganhas</div><div class="value">${ganhas}</div></div>
+  <div class="card red"><div class="label">Perdidas</div><div class="value">${perdidas}</div></div>
+</div>
+<div class="charts-grid">
+  <div class="chart-box"><div class="chart-title">Evolução do Saldo (Apostas)</div><canvas id="chartSaldo"></canvas></div>
+  <div class="chart-box"><div class="chart-title">Distribuição</div><canvas id="chartDist"></canvas></div>
+</div>
+<div class="chart-box" style="margin-bottom:20px"><div class="chart-title">P/L por Casa de Apostas (Bónus)</div><canvas id="chartCasas" style="max-height:160px"></canvas></div>
+`;
+
+  // Destroy old charts
+  Object.values(dashCharts).forEach(c => c.destroy());
+  dashCharts = {};
+
+  // Chart saldo
+  const ctx1 = document.getElementById('chartSaldo');
+  if (ctx1) dashCharts.saldo = new Chart(ctx1, { type:'line', data:{ labels:saldoLabels, datasets:[{label:'Saldo',data:saldoData,borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,.08)',fill:true,tension:.4,pointRadius:3}]}, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#64748b',font:{size:10}},grid:{color:'#1e2535'}},y:{ticks:{color:'#64748b',callback:v=>`€${v}`},grid:{color:'#1e2535'}}}}});
+
+  // Chart dist
+  const ctx2 = document.getElementById('chartDist');
+  if (ctx2) dashCharts.dist = new Chart(ctx2, { type:'doughnut', data:{ labels:['Ganhas','Perdidas','Reembolsadas'], datasets:[{data:[ganhas,perdidas,reembolsadas],backgroundColor:['#10b981','#ef4444','#3b82f6'],borderWidth:0}]}, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#94a3b8',font:{size:11},padding:12}}}}});
+
+  // Chart casas
+  const ctx3 = document.getElementById('chartCasas');
+  if (ctx3) {
+    const casaNames = Object.keys(casaStats);
+    const casaPLs = casaNames.map(c => parseFloat((casaStats[c].lev - casaStats[c].dep).toFixed(2)));
+    dashCharts.casas = new Chart(ctx3, { type:'bar', data:{ labels:casaNames, datasets:[{label:'P/L',data:casaPLs,backgroundColor:casaPLs.map(v=>v>=0?'rgba(16,185,129,.6)':'rgba(239,68,68,.6)'),borderRadius:6}]}, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#64748b'},grid:{display:false}},y:{ticks:{color:'#64748b',callback:v=>`€${v}`},grid:{color:'#1e2535'}}}}});
+  }
+}
+
+// ===================== BONUS =====================
+let bonusData = [];
+async function renderBonus() {
+  document.getElementById('page-content').innerHTML = '<p style="color:var(--hint);padding:20px">A carregar...</p>';
+  bonusData = await sbGet('bonus_registo').catch(()=>[]);
+  renderBonusView();
+}
+
+function renderBonusView() {
+  let totalDep=0, totalLev=0;
+  bonusData.forEach(r => { totalDep += (parseFloat(r.dep_semana)||0)+(parseFloat(r.dep_bonus)||0); totalLev += parseFloat(r.levantado)||0; });
+  const plTotal = totalLev - totalDep;
+
+  const casas = [...new Set(bonusData.map(r=>r.casa).filter(Boolean))];
+  const casaStats = {};
+  casas.forEach(c => {
+    const rows = bonusData.filter(r=>r.casa===c);
+    const dep = rows.reduce((s,r)=>s+(parseFloat(r.dep_semana)||0)+(parseFloat(r.dep_bonus)||0),0);
+    const lev = rows.reduce((s,r)=>s+(parseFloat(r.levantado)||0),0);
+    casaStats[c] = {dep, lev, pl: lev-dep};
+  });
+
+  const skrillFinal = bonusData.length > 0 ? (parseFloat(bonusData[bonusData.length-1].skrill_final)||0) : 0;
+
+  let html = `
+<div class="page-header">
+  <h1>🎁 Bónus / Skrill</h1>
+  <button class="btn btn-primary" onclick="openBonusModal()">＋ Novo Registo</button>
+</div>
+<div class="cards">
+  <div class="card ${plTotal>=0?'green':'red'}"><div class="label">P/L Global</div><div class="value">${fE(plTotal)}</div></div>
+  <div class="card"><div class="label">Total Depositado</div><div class="value">€${totalDep.toFixed(2)}</div></div>
+  <div class="card"><div class="label">Total Levantado</div><div class="value">€${totalLev.toFixed(2)}</div></div>
+  <div class="card"><div class="label">Skrill Final</div><div class="value">€${skrillFinal.toFixed(2)}</div></div>
+  ${casas.map(c=>`<div class="card ${casaStats[c].pl>=0?'green':'red'}"><div class="label">P/L ${c}</div><div class="value">${fE(casaStats[c].pl)}</div><div class="sub">Dep: €${casaStats[c].dep.toFixed(2)}</div></div>`).join('')}
+</div>
+<div class="table-wrap">
+<table>
+<thead><tr>
+  <th>Data</th><th>Casa</th><th>Skrill Inicial</th><th>Dep. Semana</th><th>Dep. Bónus</th><th>Total Dep.</th><th>Levantado</th><th>Resultado</th><th>P/L</th><th>Skrill Após</th><th>Skrill Final</th><th></th>
+</tr></thead>
+<tbody id="bonus-tbody">`;
+
+  bonusData.forEach(r => {
+    const dep = (parseFloat(r.dep_semana)||0)+(parseFloat(r.dep_bonus)||0);
+    const pl = (parseFloat(r.levantado)||0) - dep;
+    html += `<tr>
+      <td><span class="editable" onclick="editBonusCell('${r.id}','data',this)">${r.data||'—'}</span></td>
+      <td><span class="editable" onclick="editBonusCell('${r.id}','casa',this)">${r.casa||'—'}</span></td>
+      <td><span class="editable" onclick="editBonusCell('${r.id}','skrill_inicial',this)">€${(parseFloat(r.skrill_inicial)||0).toFixed(2)}</span></td>
+      <td><span class="editable" onclick="editBonusCell('${r.id}','dep_semana',this)">€${(parseFloat(r.dep_semana)||0).toFixed(2)}</span></td>
+      <td><span class="editable" onclick="editBonusCell('${r.id}','dep_bonus',this)">€${(parseFloat(r.dep_bonus)||0).toFixed(2)}</span></td>
+      <td><strong>€${dep.toFixed(2)}</strong></td>
+      <td><span class="editable" onclick="editBonusCell('${r.id}','levantado',this)">€${(parseFloat(r.levantado)||0).toFixed(2)}</span></td>
+      <td><span class="editable" onclick="editBonusCell('${r.id}','resultado',this)">${estadoBadge(r.resultado||'—')}</span></td>
+      <td class="${plClass(pl)}">${fE(pl)}</td>
+      <td><span class="editable" onclick="editBonusCell('${r.id}','skrill_apos',this)">€${(parseFloat(r.skrill_apos)||0).toFixed(2)}</span></td>
+      <td><span class="editable" onclick="editBonusCell('${r.id}','skrill_final',this)">€${(parseFloat(r.skrill_final)||0).toFixed(2)}</span></td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteBonus('${r.id}')">🗑</button></td>
+    </tr>`;
+  });
+
+  html += `</tbody></table></div>`;
+  document.getElementById('page-content').innerHTML = html;
+}
+
+async function editBonusCell(id, field, el) {
+  const currentText = el.innerText.replace('€','').trim();
+  const isSelect = field === 'resultado';
+  let newVal;
+  if (isSelect) {
+    const opts = ['ganho','perdido','-'];
+    const cur = bonusData.find(r=>r.id===id)?.[field] || '';
+    newVal = opts[(opts.indexOf(cur)+1) % opts.length];
+  } else {
+    newVal = prompt(`Novo valor para "${field}":`, currentText);
+    if (newVal === null) return;
+  }
+  try {
+    await sb('PATCH', `bonus_registo?id=eq.${id}`, {[field]: isSelect ? newVal : (isNaN(newVal) ? newVal : parseFloat(newVal)||newVal)});
+    const idx = bonusData.findIndex(r=>r.id===id);
+    if (idx >= 0) bonusData[idx][field] = newVal;
+    notify('Guardado!');
+    renderBonusView();
+  } catch(e) { notify('Erro: '+e.message,'error'); }
+}
+
+async function deleteBonus(id) {
+  if (!confirm('Eliminar este registo?')) return;
+  await sb('DELETE', `bonus_registo?id=eq.${id}`);
+  bonusData = bonusData.filter(r=>r.id!==id);
+  notify('Eliminado!');
+  renderBonusView();
+}
+
+let bonusModal = {};
+function openBonusModal(r=null) {
+  bonusModal = r || {};
+  document.body.insertAdjacentHTML('beforeend', `
+<div class="modal-bg" id="bonus-modal" onclick="if(event.target===this)closeModal('bonus-modal')">
+<div class="modal">
+  <h3>${r ? 'Editar Registo' : 'Novo Registo de Bónus'}</h3>
+  <div class="form-grid">
+    <div><label class="field-label">Data</label><input id="bm-data" value="${r?.data||''}" placeholder="ex: 06-Fev"></div>
+    <div><label class="field-label">Casa</label><select id="bm-casa"><option ${r?.casa==='22Bet'?'selected':''}>22Bet</option><option ${r?.casa==='BetLabel'?'selected':''}>BetLabel</option><option ${r?.casa==='Betano'?'selected':''}>Betano</option><option ${r?.casa==='Betclic'?'selected':''}>Betclic</option><option value="outro">Outra...</option></select></div>
+    <div><label class="field-label">Skrill Inicial (€)</label><input id="bm-ski" type="number" value="${r?.skrill_inicial||''}"></div>
+    <div><label class="field-label">Dep. Semana (€)</label><input id="bm-ds" type="number" value="${r?.dep_semana||''}"></div>
+    <div><label class="field-label">Dep. Bónus (€)</label><input id="bm-db" type="number" value="${r?.dep_bonus||''}"></div>
+    <div><label class="field-label">Levantado (€)</label><input id="bm-lev" type="number" value="${r?.levantado||''}"></div>
+    <div><label class="field-label">Resultado</label><select id="bm-res"><option ${r?.resultado==='ganho'?'selected':''}>ganho</option><option ${r?.resultado==='perdido'||!r?.resultado?'selected':''}>perdido</option><option value="-" ${r?.resultado==='-'?'selected':''}>-</option></select></div>
+    <div><label class="field-label">Skrill Após Dep. (€)</label><input id="bm-sa" type="number" value="${r?.skrill_apos||''}"></div>
+    <div class="span2"><label class="field-label">Skrill Final (€)</label><input id="bm-sf" type="number" value="${r?.skrill_final||''}"></div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-secondary" onclick="closeModal('bonus-modal')">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveBonus()">Guardar</button>
+  </div>
+</div></div>`);
+}
+
+async function saveBonus() {
+  const data = {
+    data: document.getElementById('bm-data').value,
+    casa: document.getElementById('bm-casa').value,
+    skrill_inicial: parseFloat(document.getElementById('bm-ski').value)||0,
+    dep_semana: parseFloat(document.getElementById('bm-ds').value)||0,
+    dep_bonus: parseFloat(document.getElementById('bm-db').value)||0,
+    levantado: parseFloat(document.getElementById('bm-lev').value)||0,
+    resultado: document.getElementById('bm-res').value,
+    skrill_apos: parseFloat(document.getElementById('bm-sa').value)||0,
+    skrill_final: parseFloat(document.getElementById('bm-sf').value)||0,
+  };
+  try {
+    if (bonusModal.id) {
+      await sb('PATCH', `bonus_registo?id=eq.${bonusModal.id}`, data);
+    } else {
+      const [novo] = await sb('POST', 'bonus_registo', data);
+      bonusData.push(novo);
+    }
+    notify('Guardado!');
+    closeModal('bonus-modal');
+    bonusData = await sbGet('bonus_registo');
+    renderBonusView();
+  } catch(e) { notify('Erro: '+e.message,'error'); }
+}
+
+function closeModal(id) { document.getElementById(id)?.remove(); }
+
+// ===================== APOSTAS SIMPLES =====================
+let simplesData = [], simplesFilter = 'todas', simplesSearch = '';
+
+async function renderSimples() {
+  document.getElementById('page-content').innerHTML = '<p style="color:var(--hint);padding:20px">A carregar...</p>';
+  simplesData = await sbGet('apostas_simples').catch(()=>[]);
+  renderSimplesView();
+}
+
+function renderSimplesView() {
+  // Filter
+  let rows = simplesData.filter(b => {
+    if (simplesFilter !== 'todas' && b.estado !== simplesFilter) return false;
+    if (simplesSearch && !`${b.evento||''} ${b.selecao||''} ${b.data||''}`.toLowerCase().includes(simplesSearch.toLowerCase())) return false;
+    return true;
+  });
+
+  // Stats global
+  let ganhas=0,perdidas=0,reemb=0,lucro=0,stake=0;
+  simplesData.forEach(b => {
+    if (b.estado==='ganha') ganhas++;
+    else if (b.estado==='perdida') perdidas++;
+    else if (b.estado==='reembolsada') reemb++;
+    lucro += parseFloat(b.lucro)||0;
+    stake += parseFloat(b.stake)||0;
+  });
+  const taxa = simplesData.length > 0 ? Math.round((ganhas/simplesData.length)*100) : 0;
+  const roi = stake > 0 ? ((lucro/stake)*100).toFixed(1) : '0.0';
+
+  // Group by day for daily summary
+  const byDay = {};
+  rows.forEach(b => {
+    const d = b.data || '?';
+    if (!byDay[d]) byDay[d] = [];
+    byDay[d].push(b);
+  });
+
+  let saldo = parseFloat(simplesData[0]?.saldo_inicial)||100.5;
+  // Compute running saldo
+  const saldoMap = {};
+  let s = saldo;
+  Object.entries(byDay).forEach(([d,bets]) => {
+    bets.forEach(b => { s += parseFloat(b.lucro)||0; });
+    saldoMap[d] = s;
+  });
+
+  let html = `
+<div class="page-header">
+  <h1>🏆 Apostas Simples</h1>
+  <button class="btn btn-primary" onclick="openSimplesModal()">＋ Nova Aposta</button>
+</div>
+<div class="cards">
+  <div class="card ${lucro>=0?'green':'red'}"><div class="label">Lucro Total</div><div class="value">${fE(lucro)}</div><div class="sub">ROI: ${roi}%</div></div>
+  <div class="card blue"><div class="label">Total Apostas</div><div class="value">${simplesData.length}</div></div>
+  <div class="card green"><div class="label">Ganhas</div><div class="value">${ganhas}</div><div class="sub">Taxa: ${taxa}%</div></div>
+  <div class="card red"><div class="label">Perdidas</div><div class="value">${perdidas}</div></div>
+  <div class="card"><div class="label">Saldo Atual</div><div class="value">€${(saldo+lucro).toFixed(2)}</div></div>
+</div>
+<div class="filters">
+  ${['todas','ganha','perdida','reembolsada','pendente'].map(f=>`<button class="filter-btn ${simplesFilter===f?'active':''}" onclick="setSimplesFilter('${f}')">${{todas:'Todas',ganha:'Ganhas',perdida:'Perdidas',reembolsada:'Reembolsadas',pendente:'Pendentes'}[f]}</button>`).join('')}
+  <input class="search-input" placeholder="🔍 Pesquisar evento..." value="${simplesSearch}" oninput="setSimplesSearch(this.value)">
+</div>
+<div class="table-wrap">
+<table>
+<thead><tr>
+  <th>#</th><th>Dia</th><th>Evento</th><th>Seleção</th><th>Stake</th><th>Odd</th><th>Estado</th><th>Retorno</th><th>Lucro</th><th>Obs</th><th></th>
+</tr></thead>
+<tbody>`;
+
+  let lastDay = null, daySaldo = 0;
+  Object.entries(byDay).forEach(([day, dayBets]) => {
+    const dayGanhas = dayBets.filter(b=>b.estado==='ganha').length;
+    const dayPerdidas = dayBets.filter(b=>b.estado==='perdida').length;
+    const dayLucro = dayBets.reduce((s,b)=>s+(parseFloat(b.lucro)||0),0);
+    const dayStake = dayBets.reduce((s,b)=>s+(parseFloat(b.stake)||0),0);
+
+    dayBets.forEach(b => {
+      const lucroVal = parseFloat(b.lucro)||0;
+      html += `<tr>
+        <td style="color:var(--hint);font-size:11px">${b.num||'—'}</td>
+        <td style="color:var(--hint)">${b.data||'—'}</td>
+        <td><span class="editable" onclick="editSimplesCell('${b.id}','evento',this)">${b.evento||'—'}</span></td>
+        <td><span class="editable" onclick="editSimplesCell('${b.id}','selecao',this)">${b.selecao||'—'}</span></td>
+        <td><span class="editable" onclick="editSimplesCell('${b.id}','stake',this)">€${(parseFloat(b.stake)||0).toFixed(2)}</span></td>
+        <td><span class="editable" onclick="editSimplesCell('${b.id}','odd',this)">${(parseFloat(b.odd)||0).toFixed(2)}</span></td>
+        <td onclick="cycleEstado('${b.id}',this)" style="cursor:pointer">${estadoBadge(b.estado||'pendente')}</td>
+        <td>€${(parseFloat(b.retorno)||0).toFixed(2)}</td>
+        <td class="${plClass(lucroVal)}">${fE(lucroVal)}</td>
+        <td style="color:var(--hint);font-size:12px;max-width:120px">${b.obs||''}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="deleteSimples('${b.id}')">🗑</button></td>
+      </tr>`;
+    });
+
+    // Day summary
+    html += `<tr class="day-summary">
+      <td colspan="4" style="color:var(--hint)">📅 Dia ${day} — ${dayBets.length} apostas</td>
+      <td>€${dayStake.toFixed(2)}</td>
+      <td></td>
+      <td><span class="badge badge-green">${dayGanhas}✓</span> <span class="badge badge-red">${dayPerdidas}✗</span></td>
+      <td></td>
+      <td class="${plClass(dayLucro)}" style="font-weight:700">${fE(dayLucro)}</td>
+      <td colspan="2" style="color:var(--hint)">Saldo: €${(saldoMap[day]||0).toFixed(2)}</td>
+    </tr>`;
+  });
+
+  html += `</tbody></table></div>`;
+  document.getElementById('page-content').innerHTML = html;
+}
+
+function setSimplesFilter(f) { simplesFilter = f; renderSimplesView(); }
+function setSimplesSearch(v) { simplesSearch = v; renderSimplesView(); }
+
+const estadosCycle = ['pendente','ganha','perdida','reembolsada'];
+async function cycleEstado(id, cell) {
+  const row = simplesData.find(b=>b.id===id);
+  if (!row) return;
+  const cur = row.estado || 'pendente';
+  const next = estadosCycle[(estadosCycle.indexOf(cur)+1) % estadosCycle.length];
+  // Calc retorno/lucro
+  let retorno = 0, lucro = 0;
+  const stake = parseFloat(row.stake)||0, odd = parseFloat(row.odd)||1;
+  if (next === 'ganha') { retorno = stake*odd; lucro = retorno-stake; }
+  else if (next === 'perdida') { lucro = -stake; }
+  else if (next === 'reembolsada') { retorno = stake; lucro = 0; }
+  try {
+    await sb('PATCH', `apostas_simples?id=eq.${id}`, {estado:next, retorno, lucro});
+    row.estado = next; row.retorno = retorno; row.lucro = lucro;
+    notify(`Estado → ${next}`);
+    renderSimplesView();
+  } catch(e) { notify('Erro: '+e.message,'error'); }
+}
+
+async function editSimplesCell(id, field, el) {
+  const cur = el.innerText.replace('€','').trim();
+  const newVal = prompt(`Novo valor para "${field}":`, cur);
+  if (newVal === null) return;
+  const row = simplesData.find(b=>b.id===id);
+  const update = {[field]: isNaN(newVal) ? newVal : parseFloat(newVal)||newVal};
+  // Recalc if stake or odd changed
+  if (field === 'stake' || field === 'odd') {
+    const stake = field==='stake' ? (parseFloat(newVal)||0) : (parseFloat(row.stake)||0);
+    const odd   = field==='odd'   ? (parseFloat(newVal)||0) : (parseFloat(row.odd)||1);
+    const estado = row.estado || 'pendente';
+    if (estado==='ganha') { update.retorno=stake*odd; update.lucro=stake*odd-stake; }
+    else if (estado==='perdida') { update.retorno=0; update.lucro=-stake; }
+    else if (estado==='reembolsada') { update.retorno=stake; update.lucro=0; }
+  }
+  try {
+    await sb('PATCH', `apostas_simples?id=eq.${id}`, update);
+    Object.assign(row, update);
+    notify('Guardado!');
+    renderSimplesView();
+  } catch(e) { notify('Erro: '+e.message,'error'); }
+}
+
+async function deleteSimples(id) {
+  if (!confirm('Eliminar esta aposta?')) return;
+  await sb('DELETE', `apostas_simples?id=eq.${id}`);
+  simplesData = simplesData.filter(b=>b.id!==id);
+  notify('Eliminado!');
+  renderSimplesView();
+}
+
+function openSimplesModal(r=null) {
+  document.body.insertAdjacentHTML('beforeend', `
+<div class="modal-bg" id="simples-modal" onclick="if(event.target===this)closeModal('simples-modal')">
+<div class="modal">
+  <h3>${r?'Editar Aposta':'Nova Aposta'}</h3>
+  <div class="form-grid">
+    <div><label class="field-label">Nº</label><input id="sm-num" type="number" value="${r?.num||''}"></div>
+    <div><label class="field-label">Dia (número)</label><input id="sm-data" value="${r?.data||''}" placeholder="ex: 13"></div>
+    <div class="span2"><label class="field-label">Evento</label><input id="sm-evento" value="${r?.evento||''}" placeholder="ex: USA-PAR"></div>
+    <div class="span2"><label class="field-label">Seleção</label><input id="sm-sel" value="${r?.selecao||''}" placeholder="ex: Over 2.5"></div>
+    <div><label class="field-label">Stake (€)</label><input id="sm-stake" type="number" step="0.01" value="${r?.stake||''}"></div>
+    <div><label class="field-label">Odd</label><input id="sm-odd" type="number" step="0.01" value="${r?.odd||''}"></div>
+    <div class="span2"><label class="field-label">Estado</label>
+      <select id="sm-estado">
+        ${['pendente','ganha','perdida','reembolsada'].map(e=>`<option ${r?.estado===e?'selected':''}>${e}</option>`).join('')}
+      </select>
+    </div>
+    <div class="span2"><label class="field-label">Observações</label><input id="sm-obs" value="${r?.obs||''}"></div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-secondary" onclick="closeModal('simples-modal')">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveSimples()">Guardar</button>
+  </div>
+</div></div>`);
+}
+
+async function saveSimples() {
+  const stake = parseFloat(document.getElementById('sm-stake').value)||0;
+  const odd = parseFloat(document.getElementById('sm-odd').value)||1;
+  const estado = document.getElementById('sm-estado').value;
+  let retorno=0, lucro=0;
+  if (estado==='ganha') { retorno=stake*odd; lucro=retorno-stake; }
+  else if (estado==='perdida') { lucro=-stake; }
+  else if (estado==='reembolsada') { retorno=stake; }
+  const data = {
+    num: parseInt(document.getElementById('sm-num').value)||null,
+    data: document.getElementById('sm-data').value,
+    evento: document.getElementById('sm-evento').value,
+    selecao: document.getElementById('sm-sel').value,
+    stake, odd, estado, retorno, lucro,
+    obs: document.getElementById('sm-obs').value,
+    saldo_inicial: 100.5
+  };
+  try {
+    await sb('POST', 'apostas_simples', data);
+    notify('Aposta guardada!');
+    closeModal('simples-modal');
+    simplesData = await sbGet('apostas_simples');
+    renderSimplesView();
+  } catch(e) { notify('Erro: '+e.message,'error'); }
+}
+
+// ===================== MUNDIAL =====================
+let mundialData = [];
+const CASAS_MUNDIAL = ['Betano','Betclic','22Bet'];
+
+async function renderMundial() {
+  document.getElementById('page-content').innerHTML = '<p style="color:var(--hint);padding:20px">A carregar...</p>';
+  mundialData = await sbGet('mundial_registos').catch(()=>[]);
+  renderMundialView();
+}
+
+function renderMundialView() {
+  let html = `
+<div class="page-header">
+  <h1>🌍 Mundial</h1>
+  <button class="btn btn-primary" onclick="openMundialModal()">＋ Novo Registo</button>
+</div>`;
+
+  // Global stats
+  let totalApostado=0, totalGanho=0;
+  mundialData.forEach(r => {
+    totalApostado += parseFloat(r.apostado)||0;
+    totalGanho += parseFloat(r.total)||0;
+  });
+  const plMundial = totalGanho - totalApostado;
+
+  html += `<div class="cards">
+    <div class="card ${plMundial>=0?'green':'red'}"><div class="label">P/L Total Mundial</div><div class="value">${fE(plMundial)}</div></div>
+    <div class="card"><div class="label">Total Apostado</div><div class="value">€${totalApostado.toFixed(2)}</div></div>
+    <div class="card"><div class="label">Total Retorno</div><div class="value">€${totalGanho.toFixed(2)}</div></div>
+    <div class="card blue"><div class="label">Nº Registos</div><div class="value">${mundialData.length}</div></div>
+  </div>`;
+
+  CASAS_MUNDIAL.forEach(casa => {
+    const rows = mundialData.filter(r=>r.casa===casa);
+    if (rows.length === 0 && casa !== CASAS_MUNDIAL[0]) { /* show anyway */ }
+    const casaDep = rows.reduce((s,r)=>s+(parseFloat(r.apostado)||0),0);
+    const casaRet = rows.reduce((s,r)=>s+(parseFloat(r.total)||0),0);
+    const casaPL = casaRet - casaDep;
+
+    html += `<div class="mundial-section">
+      <div class="casa-header">
+        <span class="casa-name">🏠 ${casa}</span>
+        <span class="${plClass(casaPL)}" style="font-size:13px">P/L: ${fE(casaPL)} &nbsp;|&nbsp; Apostado: €${casaDep.toFixed(2)} &nbsp;|&nbsp; Retorno: €${casaRet.toFixed(2)}</span>
+        <button class="btn btn-primary btn-sm" onclick="openMundialModal(null,'${casa}')">＋</button>
+      </div>
+      <div class="table-wrap" style="border:none;border-radius:0">
+      <table><thead><tr>
+        <th>Início</th><th>Fim</th><th>Apostado/Jogo (€)</th><th>Odd Média</th><th>W/L</th><th>Total Retorno (€)</th><th>P/L</th><th></th>
+      </tr></thead><tbody>`;
+
+    if (rows.length === 0) {
+      html += `<tr><td colspan="8" style="padding:16px;text-align:center;color:var(--hint)">Sem registos — clica + para adicionar</td></tr>`;
+    }
+    rows.forEach(r => {
+      const ap = parseFloat(r.apostado)||0, tot = parseFloat(r.total)||0;
+      const pl = tot - ap;
+      html += `<tr>
+        <td><span class="editable" onclick="editMundialCell('${r.id}','inicio',this)">${r.inicio||'—'}</span></td>
+        <td><span class="editable" onclick="editMundialCell('${r.id}','fim',this)">${r.fim||'—'}</span></td>
+        <td><span class="editable" onclick="editMundialCell('${r.id}','apostado',this)">€${ap.toFixed(2)}</span></td>
+        <td><span class="editable" onclick="editMundialCell('${r.id}','odd',this)">${(parseFloat(r.odd)||0).toFixed(2)}</span></td>
+        <td onclick="cycleMundialWL('${r.id}',this)" style="cursor:pointer">${estadoBadge(r.wl||'—')}</td>
+        <td><span class="editable" onclick="editMundialCell('${r.id}','total',this)">€${tot.toFixed(2)}</span></td>
+        <td class="${plClass(pl)}">${fE(pl)}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="deleteMundial('${r.id}')">🗑</button></td>
+      </tr>`;
+    });
+
+    html += `</tbody></table></div></div>`;
+  });
+
+  document.getElementById('page-content').innerHTML = html;
+}
+
+async function editMundialCell(id, field, el) {
+  const cur = el.innerText.replace('€','').trim();
+  const newVal = prompt(`Novo valor:`, cur);
+  if (newVal === null) return;
+  try {
+    await sb('PATCH', `mundial_registos?id=eq.${id}`, {[field]: isNaN(newVal)?newVal:(parseFloat(newVal)||newVal)});
+    const row = mundialData.find(r=>r.id===id);
+    if (row) row[field] = newVal;
+    notify('Guardado!');
+    renderMundialView();
+  } catch(e) { notify('Erro: '+e.message,'error'); }
+}
+
+const wlCycle = ['-','ganho','perdido'];
+async function cycleMundialWL(id, cell) {
+  const row = mundialData.find(r=>r.id===id);
+  if (!row) return;
+  const next = wlCycle[(wlCycle.indexOf(row.wl||'-')+1) % wlCycle.length];
+  await sb('PATCH', `mundial_registos?id=eq.${id}`, {wl: next});
+  row.wl = next;
+  notify(`W/L → ${next}`);
+  renderMundialView();
+}
+
+async function deleteMundial(id) {
+  if (!confirm('Eliminar?')) return;
+  await sb('DELETE', `mundial_registos?id=eq.${id}`);
+  mundialData = mundialData.filter(r=>r.id!==id);
+  notify('Eliminado!');
+  renderMundialView();
+}
+
+function openMundialModal(r=null, casaDefault=null) {
+  document.body.insertAdjacentHTML('beforeend', `
+<div class="modal-bg" id="mundial-modal" onclick="if(event.target===this)closeModal('mundial-modal')">
+<div class="modal">
+  <h3>${r?'Editar Registo':'Novo Registo Mundial'}</h3>
+  <div class="form-grid">
+    <div class="span2"><label class="field-label">Casa de Apostas</label>
+      <select id="mm-casa">
+        ${CASAS_MUNDIAL.map(c=>`<option ${(r?.casa||casaDefault)===c?'selected':''}>${c}</option>`).join('')}
+        <option value="outra">Outra...</option>
+      </select>
+    </div>
+    <div><label class="field-label">Início</label><input id="mm-inicio" value="${r?.inicio||''}" placeholder="ex: 13 (Sáb)"></div>
+    <div><label class="field-label">Fim</label><input id="mm-fim" value="${r?.fim||''}" placeholder="ex: 26 (Sex)"></div>
+    <div><label class="field-label">Apostado/Jogo (€)</label><input id="mm-ap" type="number" step="0.01" value="${r?.apostado||''}"></div>
+    <div><label class="field-label">Odd Média</label><input id="mm-odd" type="number" step="0.01" value="${r?.odd||''}"></div>
+    <div><label class="field-label">W/L</label>
+      <select id="mm-wl">
+        ${['-','ganho','perdido'].map(v=>`<option ${(r?.wl||'-')===v?'selected':''}>${v}</option>`).join('')}
+      </select>
+    </div>
+    <div><label class="field-label">Total Retorno (€)</label><input id="mm-tot" type="number" step="0.01" value="${r?.total||''}"></div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-secondary" onclick="closeModal('mundial-modal')">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveMundial()">Guardar</button>
+  </div>
+</div></div>`);
+}
+
+async function saveMundial() {
+  const data = {
+    casa: document.getElementById('mm-casa').value,
+    inicio: document.getElementById('mm-inicio').value,
+    fim: document.getElementById('mm-fim').value,
+    apostado: parseFloat(document.getElementById('mm-ap').value)||0,
+    odd: parseFloat(document.getElementById('mm-odd').value)||0,
+    wl: document.getElementById('mm-wl').value,
+    total: parseFloat(document.getElementById('mm-tot').value)||0,
+  };
+  try {
+    await sb('POST', 'mundial_registos', data);
+    notify('Guardado!');
+    closeModal('mundial-modal');
+    mundialData = await sbGet('mundial_registos');
+    renderMundialView();
+  } catch(e) { notify('Erro: '+e.message,'error'); }
+}
+</script>
+</body>
+</html>
